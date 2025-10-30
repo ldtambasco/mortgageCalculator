@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mortgage Calculator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>Mortgage Calculator</h1>
+      <p class="subtitle">Compute amortization schedules and see how extra principal payments shorten your loan.</p>
+    </header>
+
+    <section class="card">
+      <h2>Loan Details</h2>
+      <form id="loan-form">
+        <div class="field-group">
+          <label for="price">Loan Amount</label>
+          <input type="number" id="price" name="price" placeholder="300000" min="0" step="0.01" required>
+        </div>
+        <div class="field-group">
+          <label for="rate">Interest Rate (APR %)</label>
+          <input type="number" id="rate" name="rate" placeholder="6.5" min="0" step="0.001" required>
+        </div>
+        <div class="field-group">
+          <label for="start-month">Start Month</label>
+          <input type="month" id="start-month" name="start-month" required>
+        </div>
+        <div class="field-group">
+          <label for="term">Term (years)</label>
+          <input type="number" id="term" name="term" placeholder="30" min="1" step="1" required>
+        </div>
+        <div class="actions">
+          <button type="submit">Calculate</button>
+          <button type="button" id="reset">Reset</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Extra Payments</h2>
+      <form id="extra-form" class="inline-form">
+        <div class="field-group">
+          <label for="extra-month">Payment # (0 = before first payment)</label>
+          <input type="number" id="extra-month" name="extra-month" placeholder="0" min="0" step="1">
+        </div>
+        <div class="field-group">
+          <label for="extra-amount">Extra Amount</label>
+          <input type="number" id="extra-amount" name="extra-amount" placeholder="1000" min="0" step="0.01">
+        </div>
+        <div class="actions">
+          <button type="submit">Add Extra</button>
+        </div>
+      </form>
+      <form id="recurring-form" class="inline-form">
+        <div class="field-group">
+          <label for="recurring-amount">Recurring Extra Amount</label>
+          <input type="number" id="recurring-amount" name="recurring-amount" placeholder="250" min="0" step="0.01">
+        </div>
+        <div class="field-group">
+          <label for="recurring-start">Start Month</label>
+          <input type="month" id="recurring-start" name="recurring-start">
+        </div>
+        <div class="field-group">
+          <label for="recurring-end">End Month</label>
+          <input type="month" id="recurring-end" name="recurring-end">
+        </div>
+        <div class="actions">
+          <button type="submit">Add Recurring Extra</button>
+        </div>
+      </form>
+      <form id="import-form" class="inline-form import-form">
+        <div class="field-group">
+          <label for="payments-file">Import Payments CSV</label>
+          <input type="file" id="payments-file" name="payments-file" accept=".csv">
+        </div>
+        <div class="actions">
+          <button type="submit">Import CSV</button>
+          <button type="button" id="clear-imports">Clear Imports</button>
+        </div>
+        <p class="help-text">CSV columns: month (YYYY-MM), amount (extra principal)</p>
+      </form>
+      <form id="target-form" class="inline-form import-form">
+        <div class="field-group">
+          <label for="target-start">Contribution Start</label>
+          <input type="month" id="target-start" name="target-start">
+        </div>
+        <div class="field-group">
+          <label for="target-end">Contribution End</label>
+          <input type="month" id="target-end" name="target-end">
+        </div>
+        <div class="field-group">
+          <label for="target-payoff">Target Payoff Month</label>
+          <input type="month" id="target-payoff" name="target-payoff">
+        </div>
+        <div class="actions">
+          <button type="submit">Calculate Required Extra</button>
+          <button type="button" id="apply-target-extra" disabled>Add As Recurring Extra</button>
+        </div>
+        <p class="help-text" id="target-result">Enter contribution and payoff dates to compute the needed monthly extra payment.</p>
+      </form>
+      <ul id="extra-list" class="extra-list"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Scenarios</h2>
+      <form id="defaults-form" class="inline-form import-form">
+        <div class="field-group">
+          <label for="defaults-file">Load Loan Defaults (JSON)</label>
+          <input type="file" id="defaults-file" name="defaults-file" accept="application/json">
+        </div>
+        <div class="actions">
+          <button type="submit">Apply Defaults</button>
+        </div>
+        <p class="help-text">Expected keys: principal, rate, termYears, startMonth (YYYY-MM).</p>
+      </form>
+
+      <form id="scenario-form" class="inline-form import-form">
+        <div class="field-group">
+          <label for="scenario-file">Load Saved Scenario (JSON)</label>
+          <input type="file" id="scenario-file" name="scenario-file" accept="application/json">
+        </div>
+        <div class="actions">
+          <button type="submit">Load Scenario</button>
+          <button type="button" id="save-scenario">Download Current Scenario</button>
+        </div>
+        <p class="help-text">Includes loan inputs, manual extras, recurring extras, and imported payments.</p>
+      </form>
+    </section>
+
+    <section class="card" id="summary" hidden>
+      <h2>Summary</h2>
+      <div class="summary-grid">
+        <p><strong>Monthly Payment:</strong> <span id="monthly-payment">-</span></p>
+        <p><strong>Total Interest:</strong> <span id="total-interest">-</span></p>
+        <p><strong>Months to Payoff:</strong> <span id="months-to-payoff">-</span></p>
+        <p><strong>Interest Saved:</strong> <span id="interest-saved">-</span></p>
+      </div>
+    </section>
+
+    <section class="card" id="amortization" hidden>
+      <h2>Amortization Schedule</h2>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Month</th>
+              <th>Payment</th>
+              <th>Interest</th>
+              <th>Principal</th>
+              <th>Extra</th>
+              <th>Balance</th>
+            </tr>
+          </thead>
+          <tbody id="schedule-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
